@@ -582,3 +582,33 @@ def test_task_email_preferences_honor_legacy_and_independent_switches(tmp_path, 
         assert mail.send_urgent_email(urgent)['sent'] == (enabled and urgent_enabled)
         assert mail.send_digest_email(summary)['sent'] == (enabled and frequency == 'hourly')
         assert len(sent) == sum(mail.task_email_preferences())
+
+
+def test_digest_full_reviews_locations_and_filters():
+    from messagehub.task_pipeline import send_current_digest
+    db = setup_db()
+    for i, status in enumerate(['pending', 'accepted', 'in_progress', 'review', 'review',
+                                 'completed', 'ignored', 'archived', 'notice'], 1):
+        db.execute("""INSERT INTO personal_tasks(id,conversation_id,conversation_name,sender_name,
+            sent_at,text,category,status,reason,updated_at,title)
+            VALUES (?, '', '虚构群', '同事', '', ?, '', ?, '提及本人，行动不明确', '', ?)""",
+            (i, f'原文{i}', status, f'标题{i}'))
+    place = task_locations.get_or_create(db, '虚构会议室', '2026-11-29')
+    for task_id in (1, 4):
+        task_locations.set_links(db, task_id, {place}, '2026-11-29')
+    sent = []
+    def send(payload):
+        sent.append(payload)
+        return {'sent': True}
+    for _ in range(2):
+        assert send_current_digest(db, send)['sent']
+    payload = sent[0]
+    assert payload['stats'] == {'open': 3, 'review': 2, 'groups': 1, 'resolved': 0}
+    assert [x['id'] for x in payload['reviews']] == [4, 5]
+    assert payload['reviews'][0]['locations'][0]['name'] == '虚构会议室'
+    assert payload['groups'][''][0]['locations'][0]['name'] == '虚构会议室'
+    db.execute("UPDATE personal_tasks SET status='completed' WHERE status!='review'")
+    assert send_current_digest(db, send)['review'] == 2
+    db.execute("UPDATE personal_tasks SET status='ignored'")
+    assert not send_current_digest(db, send)['sent']
+    assert len(sent) == 3

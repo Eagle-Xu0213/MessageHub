@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-11-29
+
+- 修正邮件汇总范围，完整展示待确认内容，以及任务标题、状态、截止时间、地点和来源。
+- 未完成和待确认事项继续每小时提醒；没有内容时不发送空邮件，到期提醒保持 24 小时规则。
+
 ## [3.8.0] - 2026-11-26
 
 - 待办支持多个可复用的地点标签，可手动编辑、按地点筛选，也可从消息原文识别明确地点。
@@ -153,7 +158,8 @@
 
 - 96 项测试，强制隔离到临时库；测试使用虚构身份，不依赖本地配置
 
-[Unreleased]: https://github.com/Eagle-Xu0213/MessageHub/compare/v3.8.0...HEAD
+[Unreleased]: https://github.com/Eagle-Xu0213/MessageHub/compare/v3.8.1...HEAD
+[3.8.1]: https://github.com/Eagle-Xu0213/MessageHub/compare/v3.8.0...v3.8.1
 [3.8.0]: https://github.com/Eagle-Xu0213/MessageHub/compare/v3.7.1...v3.8.0
 [3.7.1]: https://github.com/Eagle-Xu0213/MessageHub/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/Eagle-Xu0213/MessageHub/compare/v3.6.1...v3.7.0

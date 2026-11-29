@@ -411,7 +411,22 @@ def active_tasks(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute("""SELECT * FROM personal_tasks
         WHERE status IN ('pending','accepted','in_progress')
         ORDER BY CASE WHEN deadline IS NULL THEN 1 ELSE 0 END, deadline, id""")
-    return [dict(row) for row in rows]
+    return _with_locations(conn, [dict(row) for row in rows])
+
+
+def _with_locations(conn, tasks):
+    """Attach existing labels without changing task or location records."""
+    by_id = {task['id']: task for task in tasks}
+    for task in tasks:
+        task['locations'] = []
+    if by_id:
+        for row in conn.execute('''SELECT x.task_id,p.id,p.name
+                FROM personal_task_location_links x
+                JOIN personal_task_locations p ON p.id=x.location_id
+                ORDER BY p.name,p.id'''):
+            if row[0] in by_id:
+                by_id[row[0]]['locations'].append({'id': row[1], 'name': row[2]})
+    return tasks
 
 
 def send_due_alerts(conn: sqlite3.Connection, send_mail, send_desktop,
@@ -450,7 +465,7 @@ def send_due_alerts(conn: sqlite3.Connection, send_mail, send_desktop,
         if deadline is None or not timedelta(0) <= deadline - now <= timedelta(hours=24):
             continue
         result['urgent'] += 1
-        event = dict(task, urgent_reason='24 小时内截止')
+        event = dict(task, urgent_reason='24 小时内截止', generated_at=now.isoformat())
         if send_mail is not None and pending(task, 'mail'):
             success, error = deliver(send_mail, event)
             record(task, 'mail', success, error)
@@ -475,7 +490,9 @@ def send_current_digest(conn: sqlite3.Connection, send_mail, kind: str = "hourly
     """Summarize current open tasks, including previously alerted tasks."""
     now = now or datetime.now(CN_TZ)
     tasks = active_tasks(conn)
-    count = conn.execute("SELECT COUNT(*) FROM personal_tasks WHERE status='review'").fetchone()[0]
+    reviews = _with_locations(conn, [dict(row) for row in conn.execute(
+        "SELECT * FROM personal_tasks WHERE status='review' ORDER BY id")])
+    count = len(reviews)
     if not tasks and not count:
         return {"sent": False, "skipped": "无待办和待确认事项", "open": 0, "review": 0}
     groups: dict[str, list[dict[str, Any]]] = {}
@@ -483,7 +500,7 @@ def send_current_digest(conn: sqlite3.Connection, send_mail, kind: str = "hourly
         groups.setdefault(task["category"], []).append(task)
     payload = {"kind": kind, "date": now.date().isoformat(),
                "generated_at": now.isoformat(), "groups": groups,
-               "resolved": [], "summary": f"另有 {count} 条待确认信息" if count else "",
+               "reviews": reviews, "resolved": [], "summary": "",
                "stats": {"open": len(tasks), "review": count, "groups": len(groups), "resolved": 0}}
     result = send_mail(payload)
     return {"sent": bool(result.get("sent")), "open": len(tasks), "review": count,

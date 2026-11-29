@@ -1,4 +1,6 @@
-"""简报邮件桥：把每日简报以 HTML 邮件发送到指定收件箱。
+"""任务邮件：当前待办和待确认信息每小时汇总，24 小时内到期单独提醒。
+
+当前自动调用方为 task_runtime；下方每日简报函数仅保留兼容旧调用。
 
 为什么用邮件：没有具体时间的事件不适合塞进日历，而邮件能被各种
 AI 助手读取并统一规划日程——简报发到邮箱，后续处理交给读邮件的工具。
@@ -11,8 +13,7 @@ AI 助手读取并统一规划日程——简报发到邮箱，后续处理交�
   SMTP_PASS=<邮箱授权码，不是登录密码>
   BRIEF_TO=your-inbox@example.com
 
-调用方：schedule.register_notify_hook(send_brief_email) —— 简报有实质
-内容时自动发信；手动重发走 send_brief_email(brief, force=True)。
+旧简报钩子保留兼容，不属于当前自动推送路径。
 """
 from __future__ import annotations
 
@@ -221,86 +222,106 @@ def send_brief_email(brief: Dict[str, Any], force: bool = False) -> Dict[str, An
         return {"sent": False, "detail": type(e).__name__}
 
 
+def _task_title(event):
+    return (event.get("title") or "").strip() or (event.get("text") or "").strip() or "未命名事项"
+
+
+def _display_time(value):
+    return str(value or "").replace("T", " ")[:16]
+
+
 def _event_row(ev: Dict[str, Any], show_tag: bool = False) -> str:
-    """整理/加急邮件里的一条事件行。"""
+    """Shared task presentation for current summaries and deadline reminders."""
     from html import escape as e
-    tag = ""
-    if show_tag and ev.get("semantic_tag"):
-        tag = (f'<span style="display:inline-block;background:#eef2ff;color:#4338ca;'
-               f'font-size:11px;padding:1px 7px;border-radius:10px;margin-right:6px;">'
-               f'{e(str(ev["semantic_tag"]))}</span>')
-    ddl = ""
-    if ev.get("deadline"):
-        ddl = f'<div style="color:#d9381e;font-size:12px;margin-top:3px;">⏰ {e(ev["deadline"])}</div>'
-    reason = ""
+    title = _task_title(ev)
+    status = {"pending": "待处理", "accepted": "已接受", "in_progress": "进行中",
+              "review": "待确认，尚未加入待办"}.get(ev.get("status"))
+    lines = []
+    if status:
+        lines.append("状态：" + e(status))
+    lines.append("截止：" + e(_display_time(ev.get("deadline")) or "未设置"))
+    places = [x.get("name", "") if isinstance(x, dict) else str(x)
+              for x in ev.get("locations") or []]
+    if any(places):
+        lines.append("地点：" + e("、".join(x for x in places if x)))
+    source = [ev.get("conversation_name"), ev.get("sender_name"),
+              _display_time(ev.get("sent_at"))]
+    if ev.get("conversation_name") == "手动创建" or ev.get("reason") == "手动创建":
+        lines.append("来源：手动创建")
+    elif any(source[:2]):
+        lines.append("来源：" + e(" · ".join(str(x) for x in source if x)))
+    if ev.get("status") == "review":
+        reason = ev.get("reason") or "请核对原文，确认是否加入待办"
+        if reason == "提及本人，行动不明确":
+            reason = "提及了你，尚不明确需要做什么"
+        lines.append("待确认原因：" + e(reason))
     if ev.get("urgent_reason"):
-        reason = (f'<div style="color:#b45309;font-size:12px;margin-top:3px;">'
-                  f'⚡ 加急判定：{e(ev["urgent_reason"])}</div>')
-    return (
-        f'<div style="padding:9px 0;border-bottom:1px solid #f0f0f0;">'
-        f'<div style="font-size:12px;color:#8a94a6;">{tag}'
-        f'<b style="color:#4f46e5;">{e(ev.get("conversation_name") or "")}</b> · '
-        f'{e(ev.get("sender_name") or "")} · {e((ev.get("sent_at") or "")[:16])}</div>'
-        f'<div style="font-size:14px;color:#333;margin-top:3px;">{e(ev.get("text") or "")}</div>'
-        f'{ddl}{reason}</div>'
-    )
+        lines.append("提醒原因：" + e(ev["urgent_reason"]))
+    original = (ev.get("text") or "").strip()
+    if original and original != title:
+        lines.append("来源原文：" + e(original))
+    if ev.get("status") == "review":
+        lines.append("请在工作台确认是否加入待办。")
+    return ('<div style="padding:12px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere;word-break:break-word;">'
+            + '<div style="font-size:16px;font-weight:bold;white-space:pre-wrap;">' + e(title) + '</div>'
+            + '<div style="font-size:13px;line-height:1.8;white-space:pre-wrap;">'
+            + '<br>'.join(lines) + '</div></div>')
+
+
+def _mail_footer():
+    return ('<hr style="margin-top:24px;border:none;border-top:1px solid #eee;">'
+            '<p><a href="http://127.0.0.1:8000/">打开本机工作台</a></p>'
+            '<p style="font-size:12px;color:#777;">工作台链接仅在运行 MessageHub 的电脑上可用。</p>')
+
+
+def _mail_shell(body):
+    return ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+            '<body style="margin:0;padding:16px;">'
+            '<div style="font-family:Arial,Microsoft YaHei,sans-serif;max-width:640px;'
+            'margin:0 auto;color:#2c3e50;line-height:1.7;overflow-wrap:anywhere;">'
+            + body + '</div></body></html>')
 
 
 def render_digest_html(payload: Dict[str, Any]) -> str:
-    """唤醒补扫整理邮件：按语义标签分组，已闭环折叠在末尾。"""
+    """Render all current unfinished tasks and full review items."""
     from html import escape as e
-    groups = payload.get("groups", {})
-    st = payload.get("stats", {})
-    blocks = []
-    for tag, events in groups.items():
-        rows = "".join(_event_row(ev, show_tag=False) for ev in events)
-        blocks.append(
-            f'<div style="margin:16px 0;">'
-            f'<h3 style="color:#1a73e8;font-size:14px;margin:0 0 6px;">'
-            f'{e(tag)} <span style="color:#8a94a6;font-weight:400;">({len(events)})</span></h3>'
-            f'{rows}</div>')
-    resolved_block = ""
-    resolved = payload.get("resolved") or []
-    if resolved:
-        rows = "".join(_event_row(ev) for ev in resolved[:20])
-        resolved_block = (
-            f'<div style="margin:20px 0;opacity:0.65;">'
-            f'<h3 style="color:#389e0d;font-size:14px;margin:0 0 6px;">'
-            f'已处理（{len(resolved)}）</h3>{rows}</div>')
-    summary = payload.get("summary") or ""
-    summary_block = ""
-    if summary:
-        summary_block = (
-            f'<div style="background:#f0fdf4;border-left:4px solid #16a34a;'
-            f'padding:12px 14px;border-radius:8px;font-size:14px;line-height:1.7;margin:14px 0;">'
-            f'{e(summary)}</div>')
-    since = payload.get("since") or "首次汇总"
-    kind = payload.get("kind") or "catchup"
-    title = "每小时工作汇总" if kind == "hourly" else "离线期间汇总"
-    since_label = "最近一小时" if kind == "hourly" else f"自 {e(str(since)[:16])} 以来"
-    return f"""<div style="font-family:-apple-system,'Microsoft YaHei',sans-serif;max-width:640px;margin:0 auto;color:#2c3e50;">
-  <h2 style="color:#1a73e8;">📋 {title} · {e(payload.get('date',''))}</h2>
-  <div style="font-size:12px;color:#8a94a6;margin-bottom:10px;">{since_label}</div>
-  {summary_block}
-  <div style="font-size:12px;color:#8a94a6;margin:12px 0;">待处理 {st.get('open',0)} · 分类 {st.get('groups',0)} · 已闭环 {st.get('resolved',0)}</div>
-  {''.join(blocks) or '<div style="color:#999;">无待处理事项</div>'}
-  {resolved_block}
-  <hr style="margin-top:24px;border:none;border-top:1px solid #eee;">
-  <div style="font-size:11px;color:#aaa;">由 MessageHub {'每小时汇总' if kind == 'hourly' else '离线期间汇总'}自动生成 · {e(payload.get('generated_at',''))}</div>
-</div>"""
+    groups = payload.get("groups") or {}
+    st = payload.get("stats") or {}
+    reviews = payload.get("reviews") or []
+    title = "待办汇总" if st.get("open") else "待确认信息汇总"
+    blocks = ['<h2>' + title + '</h2>',
+              '<p>生成时间：' + e(_display_time(payload.get("generated_at"))) + '</p>',
+              '<p>截至发送时的全部未完成待办和待确认信息，包含此前已提醒、尚未完成的事项。</p>',
+              f'<p>未完成 {st.get("open", 0)} 项 · 待确认 {st.get("review", 0)} 项 · 待办分类 {st.get("groups", 0)} 个</p>']
+    for category, tasks in groups.items():
+        if tasks:
+            blocks.append('<h3>' + e(category or "未分类") + f'（{len(tasks)} 项）</h3>')
+            blocks.extend(_event_row(task) for task in tasks)
+    if reviews:
+        blocks.append(f'<h3>待确认信息（{len(reviews)} 项）</h3>')
+        blocks.extend(_event_row(dict(task, status="review")) for task in reviews)
+    elif st.get("review"):
+        # Compatibility with older callers which provide only a review count.
+        blocks.append(f'<p>另有 {st["review"]} 条待确认信息，请在工作台查看。</p>')
+    blocks.append(_mail_footer())
+    blocks.append('<p style="font-size:12px;color:#777;">未完成或待确认信息将继续按小时提醒；两者均为空时停止发送。</p>')
+    return _mail_shell(''.join(blocks))
 
 
 def render_urgent_html(payload: Dict[str, Any]) -> str:
-    """加急邮件：单条事件，突出判定依据。"""
+    """Render a single deadline reminder using the same task fields."""
     from html import escape as e
-    ev = payload.get("event", {})
-    return f"""<div style="font-family:-apple-system,'Microsoft YaHei',sans-serif;max-width:640px;margin:0 auto;color:#2c3e50;">
-  <h2 style="color:#d9381e;">⚡ 加急任务 · 需要你处理</h2>
-  <div style="background:#fff7e6;border-left:4px solid #fa8c16;padding:12px 14px;border-radius:8px;margin:14px 0;">
-    {_event_row(ev, show_tag=False)}
-  </div>
-  <div style="font-size:11px;color:#aaa;">由 MessageHub 加急分流自动发出 · {e(payload.get('generated_at',''))}</div>
-</div>"""
+    ev = payload.get("event") or {}
+    generated = payload.get("generated_at") or ev.get("generated_at")
+    if not generated:
+        from messagehub.config import now_cn_iso
+        generated = now_cn_iso()
+    return _mail_shell('<h2 style="color:#d9381e;">待办将在 24 小时内截止</h2>'
+        + '<p>生成时间：' + e(_display_time(generated)) + '</p>'
+        + _event_row(dict(ev, urgent_reason=ev.get("urgent_reason") or "24 小时内截止"))
+        + _mail_footer()
+        + '<p style="font-size:12px;color:#777;">同一事项、同一截止时间仅成功发送一次到期提醒；未完成前仍会出现在每小时汇总中。</p>')
 
 
 def _send_html(subject: str, html_body: str) -> Dict[str, Any]:
@@ -325,13 +346,19 @@ def _send_html(subject: str, html_body: str) -> Dict[str, Any]:
 def send_digest_email(payload: Dict[str, Any]) -> Dict[str, Any]:
     if not task_email_preferences()[1]:
         return {"sent": False, "detail": "待办汇总邮件已关闭"}
-    st = payload.get("stats", {})
-    if not st.get("open") and not st.get("resolved") and not st.get("review"):
+    st = dict(payload.get("stats", {}))
+    if "groups" in payload:
+        st['open'] = sum(len(tasks) for tasks in payload['groups'].values())
+        st['groups'] = sum(bool(tasks) for tasks in payload['groups'].values())
+    if "reviews" in payload:
+        st['review'] = len(payload['reviews'])
+    payload = dict(payload, stats=st)
+    if not st.get("open") and not st.get("review"):
         return {"sent": False, "detail": "暂无新事项，本次不发送邮件。"}
-    kind = payload.get("kind") or "catchup"
-    label = "每小时汇总" if kind == "hourly" else "离线期间汇总"
-    subject = (f"[MessageHub] {label} {payload.get('date','')} · "
-               f"待办{st.get('open',0)} / {st.get('groups',0)}类")
+    if st.get("open"):
+        subject = f"[MessageHub] 待办汇总 · 未完成 {st['open']} 项 / 待确认 {st.get('review', 0)} 项"
+    else:
+        subject = f"[MessageHub] 待确认信息汇总 · {st['review']} 项"
     return _send_html(subject, render_digest_html(payload))
 
 
@@ -339,8 +366,8 @@ def send_urgent_email(payload: Dict[str, Any]) -> Dict[str, Any]:
     if not task_email_preferences()[0]:
         return {"sent": False, "detail": "紧急邮件已关闭"}
     ev = payload.get("event", {})
-    group = ev.get("conversation_name") or ""
-    subject = f"[MessageHub] ⚡加急 · {group} · {(ev.get('text') or '')[:24]}"
+    deadline = _display_time(ev.get("deadline")) or "未设置截止时间"
+    subject = f"[MessageHub] 到期提醒 · {_task_title(ev)[:60]} · {deadline}截止"
     return _send_html(subject, render_urgent_html(payload))
 
 

@@ -8,6 +8,51 @@
   let page = 'home';
   let identityLoaded = false;
   let homeRequest = 0;
+  let homeData = null;
+  let homePhase = null;
+  let selectedGroup = null;
+
+  function groupKey(group) {
+    return JSON.stringify([group.source_platform, group.conversation_id]);
+  }
+
+  function relatedInboxChats(chats, taskItems) {
+    const recent = taskItems.filter(active).sort((a, b) => deadline(a) - deadline(b) || b.id - a.id).slice(0, 5);
+    const keys = [...new Set(recent.map(groupKey))];
+    return keys.map(key => chats.find(chat => groupKey(chat) === key)).filter(Boolean);
+  }
+
+  function renderInbox(chats) {
+    const container = q('.fusion-conversations');
+    if (!container) return;
+    const visible = chats.slice(0, 5);
+    container.replaceChildren();
+    for (const chat of visible) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'fusion-conversation';
+      button.dataset.groupKey = groupKey(chat);
+      button.setAttribute('aria-pressed', String(button.dataset.groupKey === selectedGroup?.key));
+      const name = chat.conversation_name || chat.conversation_id;
+      button.innerHTML = '<span class="fusion-avatar" aria-hidden="true">' + esc(name.slice(0, 1)) +
+        '</span><span><strong>' + esc(name) + '</strong><small>筛选该聊天的近期事项</small></span>';
+      button.onclick = () => {
+        selectedGroup = selectedGroup?.key === groupKey(chat) ? null : {key: groupKey(chat), name};
+        renderInbox(chats);
+        if (homeData) renderHomeTasks(homeData, homePhase);
+      };
+      container.append(button);
+    }
+    if (!visible.length) container.textContent = '当前近期事项没有关联群聊。';
+    q('#fusion-all-groups').setAttribute('aria-pressed', String(!selectedGroup));
+  }
+
+  q('#fusion-all-groups')?.addEventListener('click', () => {
+    selectedGroup = null;
+    q('#fusion-all-groups').setAttribute('aria-pressed', 'true');
+    for (const button of document.querySelectorAll('[data-group-key]')) button.setAttribute('aria-pressed', 'false');
+    if (homeData) renderHomeTasks(homeData, homePhase);
+  });
 
   const captureCopy = {
     unselected: ['尚未选择会话', '请在检测范围选择要关注的群聊或联系人。', '/select?setup=1', '选择关注会话'],
@@ -206,6 +251,8 @@
   renderCalendar();
 
   function renderHomeTasks(data, phase) {
+    homeData = data;
+    homePhase = phase;
     const now = Date.now();
     const list = data.items.filter(active).sort((a, b) => deadline(a) - deadline(b) || b.id - a.id);
     calendarItems = list;
@@ -214,11 +261,14 @@
     q('#pending-count').textContent = list.length;
     q('#soon-count').textContent = list.filter(isSoon).length + ' 项即将截止';
     q('#review-count').textContent = data.items.filter(item => item.status === 'review').length;
-    if (!list.length) {
-      q('#home-tasks').textContent = phase === 'normal' ? '同步正常，暂无待处理事项' : '暂无待处理事项';
+    const filter = selectedGroup;
+    const visible = filter ? list.filter(item => groupKey(item) === filter.key) : list;
+    if (q('#home-group-filter')) q('#home-group-filter').textContent = filter ? filter.name + ' · ' + visible.length + ' 项' : '全部群组';
+    if (!visible.length) {
+      q('#home-tasks').textContent = filter ? '该群组暂无待处理事项' : phase === 'normal' ? '同步正常，暂无待处理事项' : '暂无待处理事项';
       return;
     }
-    q('#home-tasks').innerHTML = list.slice(0, 5).map(item => {
+    q('#home-tasks').innerHTML = visible.slice(0, 5).map(item => {
       const due = deadline(item) < now ? '已逾期 · ' : isSoon(item) ? '即将截止 · ' : '';
       const time = item.deadline ? '截止 ' + item.deadline.replace('T', ' ').slice(0, 16) : '无截止时间';
       return '<div class="home-task"><button class="check" data-complete="' + item.id +
@@ -230,8 +280,17 @@
 
   async function home() {
     const request = ++homeRequest;
-    const [state, result] = await Promise.all([capture(), get('/api/workbench/items').catch(() => null)]);
+    const [state, result, chats] = await Promise.all([
+      capture(), get('/api/workbench/items').catch(() => null),
+      get('/api/messages/conversations').catch(() => null),
+    ]);
     if (request !== homeRequest) return;
+    if (chats && result) {
+      const related = relatedInboxChats(chats.conversations, result.items);
+      if (selectedGroup && !related.some(chat => groupKey(chat) === selectedGroup.key)) selectedGroup = null;
+      renderInbox(related);
+    }
+    else if (q('.fusion-conversations')) q('.fusion-conversations').textContent = '会话加载失败，请稍后重试。';
     q('.bento-capture').dataset.phase = state?.phase || 'unavailable';
     q('#capture-title').textContent = captureLabel(state);
     q('#capture-time').textContent = syncTime(state);

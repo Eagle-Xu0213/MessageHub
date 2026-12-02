@@ -4,13 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MessageHub 工作台</title>
-  <link rel="stylesheet" href="/static/glass.css" data-classic="/static/glass-classic.css">
-  <link rel="stylesheet" href="/static/workbench.css" data-classic="/static/workbench-classic.css">
-  <link rel="stylesheet" href="/static/paper.css?v=3.8.2">
+  <link rel="stylesheet" href="/static/workbench.css?v=3.9.0-unified">
   <link rel="stylesheet" href="/static/tasks-layout.css?v=3.8.2">
   <link rel="stylesheet" href="/static/chat-messages.css?v=3.4.0">
   {% if dsh_embed and not dsh_todos %}<link rel="stylesheet" href="/static/dsh-workbench.css?v=3.6.0-inset">{% endif %}
-  <script src="/static/ambient.js?v=3.3.0"></script>
+  <script src="/static/capture-sky.js?v=3.9.0"></script>
+  <script src="/static/ambient.js?v=3.9.0-unified"></script>
 </head>
 <body class="workbench{% if dsh_todos %} dsh-todos{% endif %}" data-dsh-mode="{% if dsh_todos %}todos{% elif dsh_embed %}full{% endif %}">
 
@@ -94,8 +93,17 @@
               <h2>近期事项</h2>
               <button class="link" data-page="tasks" data-task-view="pending">查看全部 →</button>
             </div>
+            <p id="home-group-filter" class="muted" aria-live="polite"></p>
             <p id="home-feedback" class="error" role="status"></p>
             <div id="home-tasks" aria-live="polite" class="home-tasks">正在加载…</div>
+          </section>
+
+          <section class="fusion-inbox bento-card" aria-labelledby="fusion-inbox-title">
+            <div class="panel-head"><h2 id="fusion-inbox-title">消息收件箱</h2><button class="link" data-page="messages">查看全部 →</button></div>
+            <p class="muted">待办关联群聊 · 点击筛选近期事项</p>
+            <button type="button" class="link" id="fusion-all-groups" aria-pressed="true">全部群组</button>
+            <div class="fusion-conversations" aria-label="筛选群组">正在加载会话…</div>
+            <button class="btn" data-page="messages">浏览消息</button>
           </section>
 
           <div class="bento-summary">
@@ -113,6 +121,7 @@
             </section>
 
             <section class="bento-card bento-capture" aria-labelledby="capture-heading">
+              <div class="capture-sky-art" aria-hidden="true"><span class="capture-sun"></span><span class="capture-moon"></span><span class="capture-stars">✦ · ✧<br> · ✦ ·</span></div>
               <h2 id="capture-heading">消息采集</h2>
               <strong id="capture-title">待检查</strong>
               <p id="capture-time">正在检查…</p>
@@ -197,14 +206,6 @@
                 <option value="auto">跟随系统</option>
                 <option value="light">浅色</option>
                 <option value="dark">深色</option>
-              </select>
-            </label>
-            <label>
-              皮肤
-              <select id="skin-mode">
-                <option value="classic">皮肤一</option>
-                <option value="modern">皮肤二</option>
-                <option value="paper" selected>纸面</option>
               </select>
             </label>
           </div>
@@ -1055,7 +1056,7 @@ if (dshMode) {
 })();
 </script>
 <script src="/static/task-locations.js"></script>
-<script src="/static/dashboard.js?v=3.8.0"></script>
+<script src="/static/dashboard.js?v=3.9.0-unified"></script>
 <script src="/static/llm-settings.js"></script>
 <script src="/static/email-settings.js"></script>
 </body>

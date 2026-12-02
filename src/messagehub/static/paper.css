@@ -300,3 +300,80 @@
     & :is(button, .btn, input, select, textarea) { transition: none; }
   }
 }
+
+/* Operate-mode refinement: clear task hierarchy and a compact supporting rail. */
+:root[data-skin="paper"] {
+  --display: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+  --sidebar-width: 208px;
+  & body { font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; font-size: 14px; }
+  & ::selection { background: var(--accent-soft); color: var(--ink); }
+  & :is(input, textarea) { caret-color: var(--accent); }
+  & .workbench { scrollbar-color: var(--line-strong) var(--bg); }
+  & .workbench-brand { font-family: "Segoe UI", sans-serif; font-size: 21px; letter-spacing: -.025em; }
+  & .workbench .app { padding: 40px clamp(24px, 4vw, 64px) 48px; }
+  & :is(.page-title, .bento-intro) h1 { font-size: clamp(26px, 2.3vw, 34px); line-height: 1.4; font-weight: 650; letter-spacing: -.02em; }
+  & .workbench-header #new-item { min-height: 42px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  & .workbench-header #new-item:hover { background: var(--accent); filter: brightness(.92); }
+  & .workbench-header .side-nav { gap: 6px; }
+  & .workbench-header .side-nav button { min-height: 44px; }
+  & .workbench-header .side-nav button.active { color: var(--accent); background: var(--accent-soft); border-color: transparent; font-weight: 650; }
+  & .bento-intro { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+  & .bento-intro p { font-size: 14px; }
+  & .workbench-bento { gap: 24px 32px; grid-template-columns: minmax(0, 1fr) 300px; }
+  & .bento-tasks { grid-row: 2; padding-top: 4px; }
+  & .bento-calendar { grid-row: 2; padding: 20px; }
+  & .bento-summary { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  & .bento-summary .bento-card { grid-column: auto; padding: 20px 0 0; border-top: 1px solid var(--line); }
+  & .bento-card h2 { font-size: 15px; }
+  & .bento-metric-grid strong { font-family: "Segoe UI", sans-serif; font-size: 28px; }
+  & .bento-metric-grid span { font-size: 13px; margin-top: 4px; }
+  & #home-tasks > p { padding: 36px 24px; border: 1px dashed var(--line-strong); border-radius: var(--r-lg); color: var(--sub); text-align: center; }
+  & .home-task { padding-block: 16px; }
+  & .home-task .task-open { font-size: 15px; line-height: 1.7; }
+  & .task-tools { gap: 12px; padding-bottom: 20px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+  & .task-tools h1 { flex: 1; font-size: 28px; }
+  & .task-filters { order: 2; flex: 1 0 100%; display: grid; grid-template-columns: minmax(160px, 1fr) repeat(3, minmax(100px, 150px)); gap: 10px; }
+  & .task-filters :is(input, select) { width: 100%; max-width: none; margin: 0; min-height: 40px; }
+  & .task-views { gap: 12px; margin-bottom: 20px; }
+  & .task-views .btn { min-height: 36px; }
+  & .item { padding: 18px 12px; }
+  & .item-title { line-height: 1.65; font-size: 15px; }
+  & .meta { line-height: 1.7; }
+  & .task-lane { padding: 16px; }
+  & .task-lane .item { background: var(--surface); border-radius: var(--r); }
+  & .chat-browser { padding-block: 20px; }
+  & .settings h2 { margin-bottom: 12px; }
+  & :is(.settings, #editor) label { line-height: 1.7; }
+  & #editor { width: min(520px, calc(100vw - 32px)); padding: 28px; }
+  & #editor .dialog-actions { position: sticky; bottom: -28px; background: var(--surface); padding-block: 16px; }
+  & .calendar-nav .btn { min-width: 36px; min-height: 36px; }
+  @media (min-width: 1680px) {
+    & .workbench-bento { grid-template-columns: minmax(0, 1.5fr) minmax(280px, .8fr) minmax(260px, .7fr); }
+    & .bento-tasks { background: transparent; border: 0; padding: 4px 0; }
+    & .bento-summary { grid-column: 3; grid-row: 2; display: flex; padding: 0; background: transparent; border: 0; }
+    & .bento-summary .bento-card { padding-block: 16px; }
+    & .bento-summary .bento-metrics { border-top: 0; padding-top: 0; }
+    & .bento-summary .bento-links { margin-top: 0; }
+  }
+  @media (max-width: 1100px) {
+    & .workbench-bento { grid-template-columns: minmax(0, 1fr); }
+    & .bento-tasks { grid-row: 2; }
+    & .bento-calendar { grid-column: 1; grid-row: 3; }
+    & .bento-summary { grid-row: 4; }
+  }
+  @media (max-width: 760px) {
+    & .workbench .app { padding: 24px 16px 40px; }
+    & .workbench-bento { gap: 24px; }
+    & .bento-intro { align-items: flex-start; padding-bottom: 20px; }
+    & .bento-summary { grid-template-columns: 1fr; gap: 12px; }
+    & .bento-summary .bento-card { padding-top: 16px; }
+    & .task-tools h1 { font-size: 24px; flex-basis: 100%; }
+    & .task-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .task-filters input { grid-column: 1 / -1; }
+    & :is(.btn, .tabs button, .calendar-days button) { min-height: 44px; }
+    & .calendar-days { gap: 2px; }
+    & .workbench-header .side-nav button { padding-inline: 10px; }
+    & #editor { padding: 20px; }
+    & #editor .dialog-actions { bottom: -20px; }
+  }
+}

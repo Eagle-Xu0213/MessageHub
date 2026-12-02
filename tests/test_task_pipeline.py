@@ -612,3 +612,26 @@ def test_digest_full_reviews_locations_and_filters():
     db.execute("UPDATE personal_tasks SET status='ignored'")
     assert not send_current_digest(db, send)['sent']
     assert len(sent) == 3
+
+
+def test_colloquial_plan_assignment_and_delivery():
+    base = {'conversation_name': '工作群甲', 'sender_name': '同事',
+            'sent_at': '2026-12-02T15:30:00+08:00'}
+    texts = [
+        '@张三 辛苦把去年的策划案再丰富一下，这周六晚上之前发到群里。',
+        '@张三 把方案完善一下。',
+        '@张三 辛苦修改活动策划。',
+        '@张三 补充一下方案内容。',
+        '@张三 报告周五之前发到工作群。',
+        '@张三 报告发至工作群。',
+    ]
+    for text in texts:
+        assert classify(dict(base, text=text))['status'] == 'pending', text
+    assert classify(dict(base, text=texts[0]))['deadline'] == '2026-12-05T23:59:00+08:00'
+    assert classify(dict(base, text='@张三 去年的策划方案'))['status'] == 'review'
+    assert classify(dict(base, text='@李四 辛苦把策划案丰富一下，周六之前发到群里。')) is None
+    assert classify(dict(base, text='@张三 今天晚饭吃得很丰富')) is None
+    db = setup_db()
+    add(db, 1, '同事', texts[0])
+    process_batch(db)
+    assert db.execute('SELECT status FROM personal_tasks').fetchone()[0] == 'pending'

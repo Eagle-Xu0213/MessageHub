@@ -77,3 +77,10 @@
 #location-list li { margin-block: 6px; }
 #location-list span { flex: 1 1 140px; }
 #editor { max-height: calc(100dvh - 24px); overflow: auto; }
+
+/* Separate settings inputs from their submit actions. */
+#category-form > label,
+#location-form > label,
+#llm-fields > label:last-of-type {
+  margin-bottom: 16px;
+}

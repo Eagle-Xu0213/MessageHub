@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MessageHub</title>
+<style>
+  :where(:root) {
+    color-scheme: light dark;
+    --background: light-dark(#fcfaf6, #1e1c19);
+    --foreground: light-dark(#28231e, #f1ece6);
+    --card: light-dark(#fff, #282521);
+    --border: light-dark(#ded8ce, #49423a);
+    --muted-foreground: light-dark(#645d55, #bbb0a5);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--foreground); background: var(--background); }
+  main { max-inline-size: 72rem; margin-inline: auto; padding: clamp(1rem, 3vw, 2rem); }
+  header { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; align-items: center; }
+  h1 { margin: 0; font-size: 1.2rem; }
+  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--border); border-radius: .5rem; padding: .45rem .8rem; cursor: pointer; }
+  button:disabled { opacity: .65; cursor: wait; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; margin: 1rem 0; }
+  dl[hidden] { display: none; }
+  dl div { min-width: 0; padding: .85rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: .75rem; }
+  dt, p { color: var(--muted-foreground); }
+  dd { margin: .25rem 0 0; font-size: 1.8rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  p { margin: .75rem 0 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>待办概览</h1><button id="refresh" type="button">刷新</button></header>
+  <dl id="counts" hidden>
+    <div><dt>待处理</dt><dd id="todo"></dd></div>
+    <div><dt>待确认</dt><dd id="review"></dd></div>
+    <div><dt>已完成</dt><dd id="completed"></dd></div>
+  </dl>
+  <p id="status" role="status">正在读取快照…</p>
+</main>
+<script>
+  const button = document.getElementById('refresh');
+  const counts = document.getElementById('counts');
+  const status = document.getElementById('status');
+  const fields = ['todo', 'review', 'completed'];
+
+  async function refresh() {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const summary = await space.fn('summary', {});
+      if (!summary) {
+        counts.hidden = true;
+        status.textContent = '暂无快照。导出 MessageHub 待办概览后刷新。';
+        return;
+      }
+      for (const key of fields) {
+        document.getElementById(key).textContent = summary[key].toLocaleString('zh-CN');
+      }
+      counts.hidden = false;
+      status.textContent = (summary.sample ? '测试数据 · 快照时间 ' : '快照时间 ') + new Date(summary.updatedAt).toLocaleString('zh-CN');
+    } catch {
+      counts.hidden = true;
+      status.textContent = '无法读取待办快照，请检查导出文件和应用读取权限。';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  button.addEventListener('click', refresh);
+  space.ui.onVisible(visible => { if (visible) refresh(); });
+  refresh();
+</script>
+</body>
+</html>

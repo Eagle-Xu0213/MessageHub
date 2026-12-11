@@ -1,0 +1,38 @@
+{
+    "version":  1,
+    "items":  [
+                  {
+                      "id":  "messagehub",
+                      "kind":  "app",
+                      "title":  "MessageHub",
+                      "summary":  "在 Mira 侧栏查看 MessageHub 待办计数",
+                      "ui":  {
+                                 "root":  "MessageHub-mira/integrations/mira/ui"
+                             },
+                      "permissions":  [
+                                          "files:read"
+                                      ],
+                      "targets":  {
+                                      "folders":  [
+                                                      "apps/messagehub-data"
+                                                  ]
+                                  },
+                      "functions":  {
+                                        "entry":  "MessageHub-mira/integrations/mira/functions.js"
+                                    },
+                      "audience":  {
+                                       "to":  "admins"
+                                   },
+                      "tools":  [
+                                    {
+                                        "args":  {
+
+                                                 },
+                                        "run":  "summary",
+                                        "description":  "查询 MessageHub 最近导出的待处理、待确认和已完成事项计数",
+                                        "returns":  "快照时间、测试数据标记与三项数量，或空值"
+                                    }
+                                ]
+                  }
+              ]
+}

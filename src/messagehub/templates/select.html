@@ -69,7 +69,7 @@
 
 <body class="scope-page">
 <main class="scope-wrap">
-  <a class="scope-back" href="/">← 返回工作台</a>
+  <a class="scope-back" href="/{% if mira_embed %}?embed=mira{% endif %}">← 返回工作台</a>
   <header class="scope-heading">
     <h1>检测范围</h1>
     <p>选择 MessageHub 要关注的群聊和联系人。</p>
@@ -270,7 +270,7 @@ $('#saveBtn').addEventListener('click', async () => {
     if (payload.group_ids) bindings = payload.group_ids;
     for (const row of conversations) row.savedLevel = row.level;
     showMessage('微信关注范围已保存，等待下一轮同步。');
-    if (fromSetup && !conversations.some(row => row.level !== row.savedLevel)) location.assign('/');
+    if (fromSetup && !conversations.some(row => row.level !== row.savedLevel)) location.assign(document.querySelector('.scope-back').href);
   } catch (error) {
     showMessage(error.message);
   } finally {

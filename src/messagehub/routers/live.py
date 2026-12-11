@@ -27,9 +27,9 @@ class LiveConfigRequest(BaseModel):
 
 
 @router.get("/live", response_class=HTMLResponse)
-async def live_page():
+async def live_page(request: Request):
     """实时消息接入页面"""
-    return HTMLResponse(content=templates_env.get_template("live.html").render())
+    return HTMLResponse(content=templates_env.get_template("live.html").render(mira_embed=request.query_params.get("embed") == "mira"))
 
 
 @router.get("/api/live/status")

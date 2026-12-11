@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import anyio
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from jinja2 import Environment, FileSystemLoader
 from pydantic import BaseModel
@@ -246,10 +246,10 @@ def _save_config(groups: Optional[Dict[str, List[str]]],
 
 
 @router.get("/select", response_class=HTMLResponse)
-async def select_page():
+async def select_page(request: Request):
     """检测范围管理页面"""
     env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)))
-    return HTMLResponse(env.get_template("select.html").render())
+    return HTMLResponse(env.get_template("select.html").render(mira_embed=request.query_params.get("embed") == "mira"))
 
 
 @router.get("/api/scope/conversations")

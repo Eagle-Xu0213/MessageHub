@@ -144,6 +144,7 @@ async def index(request: Request):
             app_version=update.__version__,
             dsh_todos=request.url.path == "/dsh/todos",
             dsh_embed=request.query_params.get("embed") == "dsh",
+            mira_embed=request.query_params.get("embed") == "mira",
         )
     )
 

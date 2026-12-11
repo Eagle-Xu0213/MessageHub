@@ -12,10 +12,10 @@
 
   <!-- Back-link header -->
   <nav class="topnav subnav">
-    <a href="/">← 返回工作台</a>
+    <a href="/{% if mira_embed %}?embed=mira{% endif %}">← 返回工作台</a>
     <span class="sep">/</span>
-    <a href="/select">检测范围</a>
-    <a href="/live" class="cur">实时接入</a>
+    <a href="/select{% if mira_embed %}?embed=mira{% endif %}">检测范围</a>
+    <a href="/live{% if mira_embed %}?embed=mira{% endif %}" class="cur">实时接入</a>
   </nav>
 
   <!-- Page title -->

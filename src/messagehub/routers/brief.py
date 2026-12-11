@@ -114,9 +114,9 @@ async def event_context(message_id: int, around: int = Query(5, ge=0, le=20)):
 
 
 @router.get("/brief", response_class=HTMLResponse)
-async def brief_page(date: Optional[str] = None):
+async def brief_page(date: Optional[str] = None, embed: Optional[str] = None):
     """The task board is the single current view; historical data is retained."""
-    return RedirectResponse(url="/", status_code=307)
+    return RedirectResponse(url="/?embed=mira" if embed == "mira" else "/", status_code=307)
 
 
 async def reset_baseline():

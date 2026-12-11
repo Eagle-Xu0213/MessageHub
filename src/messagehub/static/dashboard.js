@@ -150,7 +150,9 @@
         : description || '';
     }
     if (href) {
-      link.href = href;
+      const destination = new URL(href, location.origin);
+      if (document.body.hasAttribute('data-mira-embed')) destination.searchParams.set('embed', 'mira');
+      link.href = destination;
       link.textContent = action;
     }
     if (needsIdentity && !identityLoaded) {

@@ -75,6 +75,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/dsh_integration.
 - 启用 DS Bot 后，DSH「工作」导航提供 DS Bot 入口，并收起独立的「任务看板」。在有活动会话时，点 DS Bot 左下角的 ✓，即可在右侧打开 MessageHub 待办。
 - 卸载扩展时，将命令末尾的 `install` 改为 `uninstall`。
 
+
+### 在 Mira 内打开完整工作台
+
+在运行 MessageHub 的 Windows 电脑上，打开 Mira 右侧栏的「浏览器」，在内嵌地址栏输入 `http://127.0.0.1:8000/?embed=mira`。也可以从「正在运行的页面」选择 MessageHub 的监听端口，在 Mira 内打开，再在地址后加上 `?embed=mira`。Mira 0.0.889 提供内嵌浏览器；点击内嵌地址栏旁的书签星标保存入口，之后可从侧栏浏览器的书签重新打开。
+
+如需从终端打开同一个内嵌页面，在 Mira 已运行的会话环境中执行：
+
+```powershell
+& "$env:USERPROFILE\.mirasim\bin\mirasim.cmd" ui-cli ui browser.newTab --value "http://127.0.0.1:8000/?embed=mira"
+```
+
+内嵌页沿用同一个本机 MessageHub 后端，保存后可以在原工作台读取同一记录。检测范围、实时消息和工作简报的链接在内嵌页内导航。当前入口是 Mira 自带的浏览器与运行页面入口。
 ## 数据与隐私
 
 | 功能 | 数据怎样处理 |

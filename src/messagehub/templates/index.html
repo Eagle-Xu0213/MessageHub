@@ -7,11 +7,11 @@
   <link rel="stylesheet" href="/static/workbench.css?v=3.9.0-unified">
   <link rel="stylesheet" href="/static/tasks-layout.css?v=3.8.2">
   <link rel="stylesheet" href="/static/chat-messages.css?v=3.4.0">
-  {% if dsh_embed and not dsh_todos %}<link rel="stylesheet" href="/static/dsh-workbench.css?v=3.6.0-inset">{% endif %}
+  {% if (dsh_embed or mira_embed) and not dsh_todos %}<link rel="stylesheet" href="/static/dsh-workbench.css?v=3.9.0-embed">{% endif %}
   <script src="/static/capture-sky.js?v=3.9.0"></script>
   <script src="/static/ambient.js?v=3.9.0-unified"></script>
 </head>
-<body class="workbench{% if dsh_todos %} dsh-todos{% endif %}" data-dsh-mode="{% if dsh_todos %}todos{% elif dsh_embed %}full{% endif %}">
+<body class="workbench{% if dsh_todos %} dsh-todos{% endif %}" data-dsh-mode="{% if dsh_todos %}todos{% elif dsh_embed %}full{% endif %}"{% if (dsh_embed or mira_embed) and not dsh_todos %} data-embedded-workbench{% endif %}{% if mira_embed %} data-mira-embed{% endif %}>
 
   {% if dsh_todos %}<link rel="stylesheet" href="/static/dsh-todos.css">{% endif %}
   <header class="workbench-header">
@@ -71,7 +71,7 @@
             </div>
             <div class="bento-actions">
               <button class="btn primary" data-page="tasks" data-task-view="pending">查看待办</button>
-              <a class="btn" href="/select">检测范围</a>
+              <a class="btn" href="/select{% if mira_embed %}?embed=mira{% endif %}">检测范围</a>
             </div>
           </section>
 
@@ -133,8 +133,8 @@
               <p>今日新增微信消息 <strong>{{ today_messages }}</strong> 条</p>
               <div class="bento-actions">
                 <button class="btn" data-page="messages">搜索消息</button>
-                <a class="btn" href="/live">实时消息</a>
-                <a class="btn" href="/brief">工作简报</a>
+                <a class="btn" href="/live{% if mira_embed %}?embed=mira{% endif %}">实时消息</a>
+                <a class="btn" href="/brief{% if mira_embed %}?embed=mira{% endif %}">工作简报</a>
               </div>
             </section>
           </div>
@@ -186,7 +186,7 @@
         </div>
 
         <div class="glass panel" id="system-info" aria-live="polite">正在检查…</div>
-        <p><a href="/live">查看采集器详情 →</a></p>
+        <p><a href="/live{% if mira_embed %}?embed=mira{% endif %}">查看采集器详情 →</a></p>
       </section>
 
       <!-- ========== SETTINGS PAGE ========== -->
@@ -215,7 +215,7 @@
         <div class="glass panel settings">
           <h2>采集与范围</h2>
           <p class="muted">选择要关注的微信 会话。</p>
-          <a href="/select">管理检测范围 →</a>
+          <a href="/select{% if mira_embed %}?embed=mira{% endif %}">管理检测范围 →</a>
         </div>
 
         <section class="glass panel settings" aria-labelledby="category-heading">
@@ -1056,7 +1056,7 @@ if (dshMode) {
 })();
 </script>
 <script src="/static/task-locations.js"></script>
-<script src="/static/dashboard.js?v=3.9.0-unified"></script>
+<script src="/static/dashboard.js?v=3.9.0-mira"></script>
 <script src="/static/llm-settings.js"></script>
 <script src="/static/email-settings.js"></script>
 </body>
